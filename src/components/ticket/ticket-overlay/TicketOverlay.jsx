@@ -1,5 +1,14 @@
 import { useState, useEffect } from "react"
 import "./ticketOverlay.css"
+
+// Fallback apex [x, y] for fields Textract left without a bounding box.
+// Averaged from prod tickets; y is stable per form row, x approximate.
+const FALLBACK_APEX = {
+    customerName: [0.81, 0.22],
+    jobName: [0.84, 0.27],
+    truckNo: [0.44, 0.36],
+}
+
 export default function TicketOverlay(props) {
     const [focused, setFocused] = useState("date")
     const { dbTicket, reviewForm, setReviewForm, touched, setTouched } = props
@@ -45,7 +54,7 @@ export default function TicketOverlay(props) {
                 field,
                 {
                     value: field === "date" ? toISO(dbTicket.text[field]) : dbTicket.text?.[field] ?? null,
-                    corner: dbTicket.corners?.[field] ?? null,
+                    corner: dbTicket.corners?.[field] ?? FALLBACK_APEX[field] ?? null,
                 },
             ]),
         )
