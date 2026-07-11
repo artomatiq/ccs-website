@@ -53,6 +53,14 @@ export default function TicketOverlay(props) {
         setReviewForm(form)
     }, [dbTicket.text, dbTicket.corners, setReviewForm])
 
+    // "wide" = detected ink spans a big fraction of the ticket width, OR
+    // (legacy tickets without a stored width) the value has many characters.
+    const isWide = (field) => {
+        const w = reviewForm[field]?.corner?.[2]
+        if (w != null) return w >= 0.18
+        return (reviewForm[field]?.value || "").length >= 12
+    }
+
     const handleChange = (e) => {
         const { name, value } = e.target
         const hasValue = !!value.trim()
@@ -140,10 +148,10 @@ export default function TicketOverlay(props) {
             {/* CUSTOMER NAME */}
             <input
                 name="customerName"
-                className={`review-input 
-                    ${!touched.customerName ? "unconfirmed" : ""} 
-                    ${focused === "customerName" ? "focused" : ""} 
-                    ${(reviewForm.customerName?.value || "").length >= 12 ? "long" : ""}
+                className={`review-input
+                    ${!touched.customerName ? "unconfirmed" : ""}
+                    ${focused === "customerName" ? "focused" : ""}
+                    ${isWide("customerName") ? "long" : ""}
                 `}
                 type="text"
                 value={reviewForm.customerName?.value ?? ""}
@@ -152,26 +160,24 @@ export default function TicketOverlay(props) {
                 style={{
                     position: "absolute",
                     left:
-                        window.innerWidth < 600 &&
-                        (reviewForm.customerName?.value || "").length >= 12
+                        window.innerWidth < 600 && isWide("customerName")
                             ? "25%"
                             : `${reviewForm.customerName?.corner?.[0] * 100 + 3}%`,
                     top:
-                        window.innerWidth < 600 &&
-                        (reviewForm.customerName?.value || "").length >= 12
+                        window.innerWidth < 600 && isWide("customerName")
                             ? `calc(${reviewForm.customerName?.corner?.[1] * 100}%)`
                             : `${reviewForm.customerName?.corner?.[1] * 100}%`,
-                    width: `${Math.max((reviewForm.customerName?.value || "").length + ((reviewForm.customerName?.value || "").length >= 12 ? 5 : 4), 4)}ch`,
+                    width: `${Math.max((reviewForm.customerName?.value || "").length + (isWide("customerName") ? 5 : 4), 4)}ch`,
                 }}
             />
 
             {/* JOB NAME */}
             <input
                 name="jobName"
-                className={`review-input 
-                    ${!touched.jobName ? "unconfirmed" : ""} 
-                    ${focused === "jobName" ? "focused" : ""} 
-                    ${(reviewForm.jobName?.value || "").length >= 12 ? "long" : ""}
+                className={`review-input
+                    ${!touched.jobName ? "unconfirmed" : ""}
+                    ${focused === "jobName" ? "focused" : ""}
+                    ${isWide("jobName") ? "long" : ""}
                 `}
                 type="text"
                 value={reviewForm.jobName?.value ?? ""}
@@ -180,16 +186,14 @@ export default function TicketOverlay(props) {
                 style={{
                     position: "absolute",
                     left:
-                        window.innerWidth < 600 &&
-                        (reviewForm.jobName?.value || "").length >= 12
+                        window.innerWidth < 600 && isWide("jobName")
                             ? "25%"
                             : `${reviewForm.jobName?.corner?.[0] * 100 + 3}%`,
                     top:
-                        window.innerWidth < 600 &&
-                        (reviewForm.jobName?.value || "").length >= 12
+                        window.innerWidth < 600 && isWide("jobName")
                             ? `calc(${reviewForm.jobName?.corner?.[1] * 100}%)`
                             : `${reviewForm.jobName?.corner?.[1] * 100}%`,
-                    width: `${Math.max((reviewForm.jobName?.value || "").length + ((reviewForm.jobName?.value || "").length >= 12 ? 5 : 4), 4)}ch`,
+                    width: `${Math.max((reviewForm.jobName?.value || "").length + (isWide("jobName") ? 5 : 4), 4)}ch`,
                 }}
             />
 
