@@ -9,6 +9,27 @@ import Swal from "sweetalert2"
 const FLEET = ["VV01", "VV02"]
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 const uncapWords = (s) => s.split(/\s+/).filter((w) => /^[a-z]/.test(w))
+const DELETE_REASONS = {
+    "bad-photo": "Bad photo",
+    duplicate: "Duplicate",
+    test: "Test upload",
+    other: "Other",
+}
+const SWAL_CLASSES = {
+    container: "swal-container",
+    popup: "swal-popup",
+    title: "swal-title",
+    content: "swal-content",
+    confirmButton: "swal-confirm-button",
+}
+// apiFetch throws Error(responseText) on non-2xx; pull the JSON error back out.
+const parseApiError = (err) => {
+    try {
+        return JSON.parse(err.message)
+    } catch {
+        return { error: err.message }
+    }
+}
 
 export default function ReviewPage(props) {
     const { isAdmin, user, logout } = useAuth()
@@ -17,6 +38,7 @@ export default function ReviewPage(props) {
     const [imgError, setImgError] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isConfirmed, setIsConfirmed] = useState(false)
+    const [isDeleting, setIsDeleting] = useState(false)
     const [reviewForm, setReviewForm] = useState({})
     const [touched, setTouched] = useState({
         date: false,
@@ -28,7 +50,7 @@ export default function ReviewPage(props) {
         start: false,
         stop: false,
     })
-    const { dbTicket } = props
+    const { dbTicket, setDbTicket } = props
     const navigate = useTransitionNavigate()
 
     const handleConfirm = async () => {
@@ -193,6 +215,104 @@ export default function ReviewPage(props) {
             navigate(`/ticket/${user}/dash`)
         }
     }
+    // Load the next unconfirmed ticket into the review page, or return to the dashboard if none.
+    const goToNextExtracted = async (excludeId) => {
+        try {
+            const url = process.env.REACT_APP_API_BASE_URL
+            const listRes = await apiFetch(`${url}/tickets?status=extracted`, {}, logout)
+            const { tickets = [] } = await listRes.json()
+            // The status index is eventually consistent, so the ticket just deleted may still be listed.
+            const next = tickets.find((t) => t.ticketId !== excludeId)
+            if (next) {
+                const res = await apiFetch(`${url}/tickets/${next.ticketId}`, {}, logout)
+                const data = await res.json()
+                if (data.status === "extracted") {
+                    setDbTicket({
+                        id: data.ticketId,
+                        status: data.status,
+                        text: data.extraction?.data,
+                        corners: data.extraction?.apex,
+                        downloadUrl: data.imageUrl,
+                    })
+                    return
+                }
+            }
+        } catch (err) {
+            console.error(err)
+        }
+        navigate("/ticket/admin/dash")
+    }
+
+    const handleDelete = async () => {
+        if (isDeleting || isSubmitting || isConfirmed) return
+        const ticketLabel = dbTicket?.text?.ticketNumber ? `ticket #${dbTicket.text.ticketNumber}` : "this ticket"
+        const ticketId = dbTicket.id
+        const url = process.env.REACT_APP_API_BASE_URL
+
+        const result = await Swal.fire({
+            title: `Delete ${ticketLabel}?`,
+            text: "It will be removed from the unconfirmed queue.",
+            icon: "warning",
+            input: "select",
+            inputOptions: DELETE_REASONS,
+            inputPlaceholder: "Select a reason",
+            inputValidator: (value) => (value ? undefined : "Please select a reason."),
+            showCancelButton: true,
+            confirmButtonText: "Delete",
+            cancelButtonText: "Cancel",
+            focusCancel: true,
+            showLoaderOnConfirm: true,
+            allowOutsideClick: () => !Swal.isLoading(),
+            width: "24em",
+            customClass: {
+                ...SWAL_CLASSES,
+                confirmButton: "swal-delete-button",
+            },
+            preConfirm: async (reason) => {
+                setIsDeleting(true)
+                try {
+                    await apiFetch(`${url}/tickets/${ticketId}`, {
+                        method: "DELETE",
+                        body: JSON.stringify({ reason }),
+                    }, logout)
+                    return { deleted: true }
+                } catch (err) {
+                    const body = parseApiError(err)
+                    // 409: someone confirmed it in the meantime. Nothing to retry.
+                    if (body.status) return { deleted: false, conflict: body.status }
+                    setIsDeleting(false)
+                    Swal.showValidationMessage("Failed to delete ticket. Please try again.")
+                    return false
+                }
+            },
+        })
+
+        if (!result.isConfirmed) {
+            setIsDeleting(false)
+            return
+        }
+
+        if (result.value?.conflict) {
+            await Swal.fire({
+                text: `This ticket is already ${result.value.conflict} and can no longer be deleted.`,
+                icon: "info",
+                width: "22em",
+                customClass: SWAL_CLASSES,
+            })
+            navigate("/ticket/admin/dash")
+            return
+        }
+
+        await Swal.fire({
+            text: `${ticketLabel.charAt(0).toUpperCase()}${ticketLabel.slice(1)} deleted.`,
+            icon: "success",
+            timer: 1200,
+            showConfirmButton: false,
+            width: "22em",
+            customClass: SWAL_CLASSES,
+        })
+        await goToNextExtracted(ticketId)
+    }
     // Reset loading state when new image arrives
     useEffect(() => {
         if (dbTicket?.downloadUrl) {
@@ -253,25 +373,39 @@ export default function ReviewPage(props) {
                 </div>
             </div>
 
-            <button
-                type="button"
-                onClick={handleConfirm}
-                className={`button${isSubmitting ? " is-loading" : ""}`}
-                id="confirm-button"
-                disabled={!Object.values(touched).every(Boolean) || isSubmitting || isConfirmed}
-            >
-                <span className="scan scan-fwd" aria-hidden="true"></span>
-                <span className="confirm-inner">
-                    {isSubmitting ? (
-                        <>
-                            Confirming
-                            <span className="dots-anim"></span>
-                        </>
-                    ) : (
-                        "Confirm"
-                    )}
-                </span>
-            </button>
+            <div className="review-actions">
+                <button
+                    type="button"
+                    onClick={handleConfirm}
+                    className={`button${isSubmitting ? " is-loading" : ""}`}
+                    id="confirm-button"
+                    disabled={!Object.values(touched).every(Boolean) || isSubmitting || isConfirmed || isDeleting}
+                >
+                    <span className="scan scan-fwd" aria-hidden="true"></span>
+                    <span className="confirm-inner">
+                        {isSubmitting ? (
+                            <>
+                                Confirming
+                                <span className="dots-anim"></span>
+                            </>
+                        ) : (
+                            "Confirm"
+                        )}
+                    </span>
+                </button>
+
+                {isAdmin && (
+                    <button
+                        type="button"
+                        id="delete-button"
+                        onClick={handleDelete}
+                        disabled={isDeleting || isSubmitting || isConfirmed}
+                    >
+                        <i className="bx bx-trash" aria-hidden="true" />
+                        Delete ticket
+                    </button>
+                )}
+            </div>
         </div>
         </>
     )
