@@ -189,6 +189,42 @@ input.review-input {
     cursor: default;
 }
 
+/* Confirm + Delete stay together as one flex item in .review-wrapper. */
+.review-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Quiet, destructive secondary action under Confirm (admin only). */
+#delete-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    margin-top: 1.25rem;
+    white-space: nowrap;
+    letter-spacing: normal;
+    padding: 0.4rem 0.8rem;
+    background: transparent;
+    border: none;
+    color: rgb(210, 25, 25);
+    font-size: 0.95rem;
+    opacity: 0.75;
+}
+
+#delete-button:hover:not(:disabled) {
+    background: transparent;
+    color: rgb(235, 60, 60);
+    opacity: 1;
+    text-decoration: underline;
+}
+
+#delete-button:disabled {
+    background: transparent;
+    color: darkgray;
+    opacity: 0.4;
+}
+
 #confirm-button.is-loading,
 #confirm-button.is-loading:hover {
     color: lightgray;
@@ -243,5 +279,9 @@ input.review-input {
 
     #confirm-button {
         margin-top: 0;
+    }
+
+    #delete-button {
+        margin-top: 0.5rem;
     }
 }

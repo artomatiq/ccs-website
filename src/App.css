@@ -42,6 +42,10 @@ body {
     background-color: var(--primary-color) !important;
 }
 
+.swal-delete-button {
+    background-color: rgb(210, 25, 25) !important;
+}
+
 button {
     background-color: var(--primary-color);
     color: black;

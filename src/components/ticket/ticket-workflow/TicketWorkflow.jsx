@@ -133,6 +133,7 @@ export default function TicketWorkflow() {
                     element={
                         isUploading === false ? (
                             <ReviewPage
+                                key={dbTicket.id}
                                 dbTicket={dbTicket}
                                 setDbTicket={setDbTicket}
                             />
