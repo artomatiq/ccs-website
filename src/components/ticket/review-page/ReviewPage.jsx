@@ -22,6 +22,21 @@ const SWAL_CLASSES = {
     content: "swal-content",
     confirmButton: "swal-confirm-button",
 }
+// Shifts longer than this get a "are you sure?" prompt before confirming (not a hard block).
+const LONG_SHIFT_HOURS = 8
+const toMinutes = (hhmm) => {
+    const [h, m] = hhmm.split(":").map(Number)
+    return h * 60 + m
+}
+// 960 -> "16 hours", 570 -> "9 hours 30 minutes"
+const formatDuration = (totalMin) => {
+    const h = Math.floor(totalMin / 60)
+    const m = totalMin % 60
+    const parts = []
+    if (h) parts.push(`${h} hour${h !== 1 ? "s" : ""}`)
+    if (m) parts.push(`${m} minute${m !== 1 ? "s" : ""}`)
+    return parts.join(" ")
+}
 // apiFetch throws Error(responseText) on non-2xx; pull the JSON error back out.
 const parseApiError = (err) => {
     try {
@@ -165,6 +180,25 @@ export default function ReviewPage(props) {
             })
             setIsSubmitting(false)
             return
+        }
+        // LONG SHIFT WARNING (soft: the driver can still confirm)
+        const shiftMin = toMinutes(cleanedForm.stop) - toMinutes(cleanedForm.start)
+        if (shiftMin > LONG_SHIFT_HOURS * 60) {
+            const { isConfirmed: sure } = await Swal.fire({
+                title: `This shift is ${formatDuration(shiftMin)}.`,
+                text: "Are you sure? Please double-check the start and stop times.",
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Yes, confirm",
+                cancelButtonText: "Go back",
+                focusCancel: true,
+                width: "24em",
+                customClass: SWAL_CLASSES,
+            })
+            if (!sure) {
+                setIsSubmitting(false)
+                return
+            }
         }
         // API CALL
         const confirmUrl =
